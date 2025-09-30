@@ -1,0 +1,329 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define TAM_NOME 50
+#define ARQUIVO "alunos.txt"
+#define MAX_ALUNOS 3000  // Limite de alunos
+
+typedef struct Aluno {
+    int matricula;
+    char nome[TAM_NOME];
+    int idade;
+    struct Aluno *prox;
+} Aluno;
+
+Aluno *inicio = NULL;
+int proxMatricula = 1;
+
+// ---------------- Funções ----------------
+
+float calcularPrecoMatricula(int idade) {
+    if (idade <= 12) return 500.0;
+    else if (idade <= 17) return 700.0;
+    else return 1000.0;
+}
+
+Aluno* criarAluno(char nome[], int idade) {
+    Aluno *novo = (Aluno*) malloc(sizeof(Aluno));
+    if (!novo) {
+        printf("Erro de memória!\n");
+        exit(1);
+    }
+    novo->matricula = proxMatricula++;
+    strcpy(novo->nome, nome);
+    novo->idade = idade;
+    novo->prox = NULL;
+    return novo;
+}
+
+// Contar alunos cadastrados
+int contarAlunos() {
+    int n = 0;
+    Aluno *aux = inicio;
+    while (aux != NULL) {
+        n++;
+        aux = aux->prox;
+    }
+    return n;
+}
+
+void insertFirst(char nome[], int idade) {
+    if (contarAlunos() >= MAX_ALUNOS) {
+        printf("\nLimite de %d alunos atingido! Não é possível matricular.\n", MAX_ALUNOS);
+        return;
+    }
+    Aluno *novo = criarAluno(nome, idade);
+    novo->prox = inicio;
+    inicio = novo;
+    printf("\nAluno inserido no início! Matrícula: %d | Valor: R$ %.2f\n",
+           novo->matricula, calcularPrecoMatricula(novo->idade));
+}
+
+void insertLast(char nome[], int idade) {
+    if (contarAlunos() >= MAX_ALUNOS) {
+        printf("\nLimite de %d alunos atingido! Não é possível matricular.\n", MAX_ALUNOS);
+        return;
+    }
+    Aluno *novo = criarAluno(nome, idade);
+    if (inicio == NULL) {
+        inicio = novo;
+    } else {
+        Aluno *aux = inicio;
+        while (aux->prox != NULL) {
+            aux = aux->prox;
+        }
+        aux->prox = novo;
+    }
+    printf("\nAluno inserido no fim! Matrícula: %d | Valor: R$ %.2f\n",
+           novo->matricula, calcularPrecoMatricula(novo->idade));
+}
+
+void deleteFirst() {
+    if (inicio == NULL) {
+        printf("\nNenhum aluno para remover!\n");
+        return;
+    }
+    Aluno *temp = inicio;
+    inicio = inicio->prox;
+    printf("\nAluno removido: Matrícula %d | Nome: %s\n", temp->matricula, temp->nome);
+    free(temp);
+}
+
+void listarAlunos() {
+    if (inicio == NULL) {
+        printf("\nNenhum aluno cadastrado.\n");
+        return;
+    }
+    printf("\n===== LISTA DE ALUNOS =====\n");
+    Aluno *aux = inicio;
+    while (aux != NULL) {
+        printf("Matrícula: %d | Nome: %s | Idade: %d | Preço: R$ %.2f\n",
+               aux->matricula, aux->nome, aux->idade,
+               calcularPrecoMatricula(aux->idade));
+        aux = aux->prox;
+    }
+}
+
+void buscarAluno(int mat) {
+    Aluno *aux = inicio;
+    while (aux != NULL) {
+        if (aux->matricula == mat) {
+            printf("\nAluno encontrado!\n");
+            printf("Matrícula: %d | Nome: %s | Idade: %d | Preço: R$ %.2f\n",
+                   aux->matricula, aux->nome, aux->idade,
+                   calcularPrecoMatricula(aux->idade));
+            return;
+        }
+        aux = aux->prox;
+    }
+    printf("\nAluno não encontrado!\n");
+}
+
+void rematricularAluno(int mat) {
+    Aluno *aux = inicio;
+    while (aux != NULL) {
+        if (aux->matricula == mat) {
+            insertLast(aux->nome, aux->idade);
+            printf("Aluno rematriculado com nova matrícula!\n");
+            return;
+        }
+        aux = aux->prox;
+    }
+    printf("\nAluno não encontrado para rematrícula!\n");
+}
+
+void calcularTotalArrecadado() {
+    float total = 0;
+    Aluno *aux = inicio;
+    while (aux != NULL) {
+        total += calcularPrecoMatricula(aux->idade);
+        aux = aux->prox;
+    }
+    printf("\nTotal arrecadado com matrículas: R$ %.2f\n", total);
+}
+
+// ---------------- Funções de Arquivo ----------------
+
+void salvarAlunos() {
+    FILE *f = fopen(ARQUIVO, "w");
+    if (!f) {
+        printf("Erro ao salvar arquivo!\n");
+        return;
+    }
+    Aluno *aux = inicio;
+    while (aux != NULL) {
+        fprintf(f, "%d;%s;%d\n", aux->matricula, aux->nome, aux->idade);
+        aux = aux->prox;
+    }
+    fclose(f);
+    printf("\nDados salvos com sucesso!\n");
+}
+
+void carregarAlunos() {
+    FILE *f = fopen(ARQUIVO, "r");
+    if (!f) return;
+
+    char linha[100];
+    while (fgets(linha, sizeof(linha), f)) {
+        Aluno *novo = (Aluno*) malloc(sizeof(Aluno));
+        if (!novo) exit(1);
+
+        sscanf(linha, "%d;%49[^;];%d", &novo->matricula, novo->nome, &novo->idade);
+        novo->prox = NULL;
+
+        if (inicio == NULL) {
+            inicio = novo;
+        } else {
+            Aluno *aux = inicio;
+            while (aux->prox != NULL) aux = aux->prox;
+            aux->prox = novo;
+        }
+
+        if (novo->matricula >= proxMatricula)
+            proxMatricula = novo->matricula + 1;
+    }
+    fclose(f);
+}
+
+// ---------------- Quick Sort ----------------
+
+typedef struct {
+    int matricula;
+    char nome[TAM_NOME];
+    int idade;
+} AlunoVetor;
+
+void troca(AlunoVetor *a, AlunoVetor *b) {
+    AlunoVetor temp = *a;
+    *a = *b;
+    *b = temp;
+}
+
+int particiona(AlunoVetor arr[], int baixo, int alto) {
+    int pivo = arr[alto].matricula;
+    int i = baixo - 1;
+    for (int j = baixo; j < alto; j++) {
+        if (arr[j].matricula < pivo) {
+            i++;
+            troca(&arr[i], &arr[j]);
+        }
+    }
+    troca(&arr[i+1], &arr[alto]);
+    return i + 1;
+}
+
+void quickSort(AlunoVetor arr[], int baixo, int alto) {
+    if (baixo < alto) {
+        int pi = particiona(arr, baixo, alto);
+        quickSort(arr, baixo, pi - 1);
+        quickSort(arr, pi + 1, alto);
+    }
+}
+
+void ordenarPorMatricula() {
+    if (inicio == NULL) {
+        printf("\nNenhum aluno cadastrado.\n");
+        return;
+    }
+
+    int n = contarAlunos();
+    AlunoVetor *vet = (AlunoVetor*) malloc(n * sizeof(AlunoVetor));
+
+    Aluno *aux = inicio;
+    for (int i = 0; i < n; i++) {
+        vet[i].matricula = aux->matricula;
+        strcpy(vet[i].nome, aux->nome);
+        vet[i].idade = aux->idade;
+        aux = aux->prox;
+    }
+
+    quickSort(vet, 0, n-1);
+
+    printf("\n===== ALUNOS ORDENADOS POR MATRÍCULA =====\n");
+    for (int i = 0; i < n; i++) {
+        printf("Matrícula: %d | Nome: %s | Idade: %d | Preço: R$ %.2f\n",
+               vet[i].matricula, vet[i].nome, vet[i].idade,
+               calcularPrecoMatricula(vet[i].idade));
+    }
+
+    free(vet);
+}
+
+// ---------------- Programa Principal ----------------
+int main() {
+    int opcao, idade, mat;
+    char nome[TAM_NOME];
+
+    carregarAlunos();
+
+    do {
+        printf("\n===== SISTEMA ESCOLAR (QUICK SORT) =====\n");
+        printf("1 - Matricular aluno (insertLast)\n");
+        printf("2 - Matricular aluno atrasado/prioridade (insertFirst)\n");
+        printf("3 - Remover primeiro aluno (deleteFirst)\n");
+        printf("4 - Listar alunos\n");
+        printf("5 - Buscar aluno por matrícula\n");
+        printf("6 - Rematricular aluno\n");
+        printf("7 - Mostrar total arrecadado\n");
+        printf("8 - Ordenar alunos por matrícula (Quick Sort)\n");
+        printf("9 - Salvar dados\n");
+        printf("10 - Sair\n");
+        printf("Escolha: ");
+        scanf("%d", &opcao);
+
+        switch(opcao) {
+            case 1:
+                printf("Nome: ");
+                getchar();
+                fgets(nome, TAM_NOME, stdin);
+                nome[strcspn(nome, "\n")] = '\0';
+                printf("Idade: ");
+                scanf("%d", &idade);
+                insertLast(nome, idade);
+                break;
+            case 2:
+                printf("Nome: ");
+                getchar();
+                fgets(nome, TAM_NOME, stdin);
+                nome[strcspn(nome, "\n")] = '\0';
+                printf("Idade: ");
+                scanf("%d", &idade);
+                insertFirst(nome, idade);
+                break;
+            case 3:
+                deleteFirst();
+                break;
+            case 4:
+                listarAlunos();
+                break;
+            case 5:
+                printf("Digite matrícula: ");
+                scanf("%d", &mat);
+                buscarAluno(mat);
+                break;
+            case 6:
+                printf("Digite matrícula para rematricular: ");
+                scanf("%d", &mat);
+                rematricularAluno(mat);
+                break;
+            case 7:
+                calcularTotalArrecadado();
+                break;
+            case 8:
+                ordenarPorMatricula();
+                break;
+            case 9:
+                salvarAlunos();
+                break;
+            case 10:
+                salvarAlunos();
+                printf("Saindo...\n");
+                break;
+            default:
+                printf("Opção inválida!\n");
+        }
+    } while(opcao != 10);
+
+    return 0;
+}
